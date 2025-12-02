@@ -1,0 +1,6 @@
+data/*.csv
+data/*.json
+
+
+.DS_Store
+target/
