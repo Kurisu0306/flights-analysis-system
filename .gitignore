@@ -4,3 +4,21 @@ data/*.json
 
 .DS_Store
 target/
+
+# Java/Scala 编译产物
+target/
+*.class
+
+# Python 缓存与虚拟环境
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+
+# IDE 配置
+.idea/
+.vscode/
+*.iml
+
+# 日志文件
+*.log

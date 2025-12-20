@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>航班大数据可视化大屏</title>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <style>
+        body { background: #1a1a1a; color: white; text-align: center; font-family: sans-serif; }
+        .chart-container { width: 90%; height: 400px; margin: 20px auto; background: #262626; padding: 20px; border-radius: 10px; }
+    </style>
+</head>
+<body>
+    <h1>✈️ 航班流量时序与空间热力分析</h1>
+    
+    <h3>1. 全网航班 24 小时流量峰谷趋势 (Temporal Analysis)</h3>
+    <div id="trendChart" class="chart-container"></div>
+
+    <h3>2. 核心机场时空流量热力图 (Spatio-Temporal Heatmap)</h3>
+    <div id="heatmapChart" class="chart-container"></div>
+
+    <script>
+        const host = "http://" + window.location.hostname + ":5000";
+
+        // --- 1. 渲染折线图 ---
+        fetch(host + '/api/trend').then(res => res.json()).then(data => {
+            const chart = echarts.init(document.getElementById('trendChart'), 'dark');
+            chart.setOption({
+                tooltip: { trigger: 'axis' },
+                xAxis: { type: 'category', data: data.map(d => d.hour_of_day + '点') },
+                yAxis: { type: 'value', name: '航班数' },
+                series: [{
+                    data: data.map(d => d.total_flights),
+                    type: 'line', smooth: true, areaStyle: { opacity: 0.3 },
+                    lineStyle: { width: 4, color: '#5470c6' }
+                }]
+            });
+        });
+
+        // --- 2. 渲染热力图 ---
+        fetch(host + '/api/heatmap').then(res => res.json()).then(data => {
+            const chart = echarts.init(document.getElementById('heatmapChart'), 'dark');
+            const airports = [...new Set(data.map(d => d.airport_code))];
+            const hours = Array.from({length: 24}, (_, i) => i + '点');
+            const plotData = data.map(d => [d.hour_of_day, airports.indexOf(d.airport_code), d.total_traffic]);
+
+            chart.setOption({
+                tooltip: { position: 'top' },
+                grid: { height: '80%', top: '10%' },
+                xAxis: { type: 'category', data: hours },
+                yAxis: { type: 'category', data: airports },
+                visualMap: { min: 0, max: 500, calculate: true, orient: 'horizontal', left: 'center', bottom: '0%' },
+                series: [{
+                    name: '吞吐量', type: 'heatmap', data: plotData,
+                    label: { show: false },
+                    emphasis: { itemStyle: { shadowBlur: 10, shadowColor: 'rgba(0, 0, 0, 0.5)' } }
+                }]
+            });
+        });
+    </script>
+</body>
+</html>
