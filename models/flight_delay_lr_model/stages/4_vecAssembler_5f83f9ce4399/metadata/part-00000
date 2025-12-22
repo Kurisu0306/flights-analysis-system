@@ -1,1 +1,0 @@
-{"class":"org.apache.spark.ml.feature.VectorAssembler","timestamp":1766372897770,"sparkVersion":"3.2.4","uid":"vecAssembler_5f83f9ce4399","paramMap":{"inputCols":["DepHour","Distance","CarrierVec","OriginVec","DestVec","DayOfWeekVec"],"outputCol":"features"},"defaultParamMap":{"outputCol":"vecAssembler_5f83f9ce4399__output","handleInvalid":"error"}}
