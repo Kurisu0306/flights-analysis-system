@@ -1,0 +1,100 @@
+2025-12-22 03:31:12,461 WARN util.Utils: Your hostname, node1 resolves to a loopback address: 127.0.1.1; using 192.168.119.141 instead (on interface eth0)
+2025-12-22 03:31:12,462 WARN util.Utils: Set SPARK_LOCAL_IP if you need to bind to another address
+2025-12-22 03:31:12,659 INFO spark.SparkContext: Running Spark version 3.2.4
+2025-12-22 03:31:12,693 WARN util.NativeCodeLoader: Unable to load native-hadoop library for your platform... using builtin-java classes where applicable
+2025-12-22 03:31:12,754 INFO resource.ResourceUtils: ==============================================================
+2025-12-22 03:31:12,754 INFO resource.ResourceUtils: No custom resources configured for spark.driver.
+2025-12-22 03:31:12,754 INFO resource.ResourceUtils: ==============================================================
+2025-12-22 03:31:12,754 INFO spark.SparkContext: Submitted application: File Streaming Analysis
+2025-12-22 03:31:12,769 INFO resource.ResourceProfile: Default ResourceProfile created, executor resources: Map(cores -> name: cores, amount: 1, script: , vendor: , memory -> name: memory, amount: 1024, script: , vendor: , offHeap -> name: offHeap, amount: 0, script: , vendor: ), task resources: Map(cpus -> name: cpus, amount: 1.0)
+2025-12-22 03:31:12,775 INFO resource.ResourceProfile: Limiting resource is cpu
+2025-12-22 03:31:12,776 INFO resource.ResourceProfileManager: Added ResourceProfile id: 0
+2025-12-22 03:31:12,805 INFO spark.SecurityManager: Changing view acls to: ubuntu
+2025-12-22 03:31:12,805 INFO spark.SecurityManager: Changing modify acls to: ubuntu
+2025-12-22 03:31:12,805 INFO spark.SecurityManager: Changing view acls groups to: 
+2025-12-22 03:31:12,805 INFO spark.SecurityManager: Changing modify acls groups to: 
+2025-12-22 03:31:12,805 INFO spark.SecurityManager: SecurityManager: authentication disabled; ui acls disabled; users  with view permissions: Set(ubuntu); groups with view permissions: Set(); users  with modify permissions: Set(ubuntu); groups with modify permissions: Set()
+2025-12-22 03:31:12,931 INFO util.Utils: Successfully started service 'sparkDriver' on port 39213.
+2025-12-22 03:31:12,950 INFO spark.SparkEnv: Registering MapOutputTracker
+2025-12-22 03:31:12,977 INFO spark.SparkEnv: Registering BlockManagerMaster
+2025-12-22 03:31:12,990 INFO storage.BlockManagerMasterEndpoint: Using org.apache.spark.storage.DefaultTopologyMapper for getting topology information
+2025-12-22 03:31:12,991 INFO storage.BlockManagerMasterEndpoint: BlockManagerMasterEndpoint up
+2025-12-22 03:31:12,993 INFO spark.SparkEnv: Registering BlockManagerMasterHeartbeat
+2025-12-22 03:31:13,006 INFO storage.DiskBlockManager: Created local directory at /tmp/blockmgr-8a971fa8-f610-4563-89e6-d0b1a28b38b5
+2025-12-22 03:31:13,018 INFO memory.MemoryStore: MemoryStore started with capacity 366.3 MiB
+2025-12-22 03:31:13,027 INFO spark.SparkEnv: Registering OutputCommitCoordinator
+2025-12-22 03:31:13,072 INFO util.log: Logging initialized @1027ms to org.sparkproject.jetty.util.log.Slf4jLog
+2025-12-22 03:31:13,110 INFO server.Server: jetty-9.4.44.v20210927; built: 2021-09-27T23:02:44.612Z; git: 8da83308eeca865e495e53ef315a249d63ba9332; jvm 1.8.0_472-8u472-ga-1~24.04-b08
+2025-12-22 03:31:13,124 INFO server.Server: Started @1080ms
+2025-12-22 03:31:13,143 INFO server.AbstractConnector: Started ServerConnector@7561db12{HTTP/1.1, (http/1.1)}{0.0.0.0:4040}
+2025-12-22 03:31:13,143 INFO util.Utils: Successfully started service 'SparkUI' on port 4040.
+2025-12-22 03:31:13,158 INFO handler.ContextHandler: Started o.s.j.s.ServletContextHandler@420bc288{/jobs,null,AVAILABLE,@Spark}
+2025-12-22 03:31:13,160 INFO handler.ContextHandler: Started o.s.j.s.ServletContextHandler@39fc6b2c{/jobs/json,null,AVAILABLE,@Spark}
+2025-12-22 03:31:13,161 INFO handler.ContextHandler: Started o.s.j.s.ServletContextHandler@3ee39da0{/jobs/job,null,AVAILABLE,@Spark}
+2025-12-22 03:31:13,162 INFO handler.ContextHandler: Started o.s.j.s.ServletContextHandler@c0b41d6{/jobs/job/json,null,AVAILABLE,@Spark}
+2025-12-22 03:31:13,163 INFO handler.ContextHandler: Started o.s.j.s.ServletContextHandler@2bffa76d{/stages,null,AVAILABLE,@Spark}
+2025-12-22 03:31:13,163 INFO handler.ContextHandler: Started o.s.j.s.ServletContextHandler@6d2260db{/stages/json,null,AVAILABLE,@Spark}
+2025-12-22 03:31:13,163 INFO handler.ContextHandler: Started o.s.j.s.ServletContextHandler@49bf29c6{/stages/stage,null,AVAILABLE,@Spark}
+2025-12-22 03:31:13,164 INFO handler.ContextHandler: Started o.s.j.s.ServletContextHandler@46292372{/stages/stage/json,null,AVAILABLE,@Spark}
+2025-12-22 03:31:13,164 INFO handler.ContextHandler: Started o.s.j.s.ServletContextHandler@6c44052e{/stages/pool,null,AVAILABLE,@Spark}
+2025-12-22 03:31:13,165 INFO handler.ContextHandler: Started o.s.j.s.ServletContextHandler@530a8454{/stages/pool/json,null,AVAILABLE,@Spark}
+2025-12-22 03:31:13,165 INFO handler.ContextHandler: Started o.s.j.s.ServletContextHandler@5215cd9a{/storage,null,AVAILABLE,@Spark}
+2025-12-22 03:31:13,165 INFO handler.ContextHandler: Started o.s.j.s.ServletContextHandler@31198ceb{/storage/json,null,AVAILABLE,@Spark}
+2025-12-22 03:31:13,165 INFO handler.ContextHandler: Started o.s.j.s.ServletContextHandler@75201592{/storage/rdd,null,AVAILABLE,@Spark}
+2025-12-22 03:31:13,166 INFO handler.ContextHandler: Started o.s.j.s.ServletContextHandler@aa5455e{/storage/rdd/json,null,AVAILABLE,@Spark}
+2025-12-22 03:31:13,166 INFO handler.ContextHandler: Started o.s.j.s.ServletContextHandler@5dda14d0{/environment,null,AVAILABLE,@Spark}
+2025-12-22 03:31:13,166 INFO handler.ContextHandler: Started o.s.j.s.ServletContextHandler@3d9fc57a{/environment/json,null,AVAILABLE,@Spark}
+2025-12-22 03:31:13,166 INFO handler.ContextHandler: Started o.s.j.s.ServletContextHandler@3b4ef7{/executors,null,AVAILABLE,@Spark}
+2025-12-22 03:31:13,167 INFO handler.ContextHandler: Started o.s.j.s.ServletContextHandler@5987e932{/executors/json,null,AVAILABLE,@Spark}
+2025-12-22 03:31:13,167 INFO handler.ContextHandler: Started o.s.j.s.ServletContextHandler@5bbbdd4b{/executors/threadDump,null,AVAILABLE,@Spark}
+2025-12-22 03:31:13,167 INFO handler.ContextHandler: Started o.s.j.s.ServletContextHandler@25230246{/executors/threadDump/json,null,AVAILABLE,@Spark}
+2025-12-22 03:31:13,172 INFO handler.ContextHandler: Started o.s.j.s.ServletContextHandler@4a8b5227{/static,null,AVAILABLE,@Spark}
+2025-12-22 03:31:13,173 INFO handler.ContextHandler: Started o.s.j.s.ServletContextHandler@77e2a6e2{/,null,AVAILABLE,@Spark}
+2025-12-22 03:31:13,173 INFO handler.ContextHandler: Started o.s.j.s.ServletContextHandler@199e4c2b{/api,null,AVAILABLE,@Spark}
+2025-12-22 03:31:13,174 INFO handler.ContextHandler: Started o.s.j.s.ServletContextHandler@5bf61e67{/jobs/job/kill,null,AVAILABLE,@Spark}
+2025-12-22 03:31:13,174 INFO handler.ContextHandler: Started o.s.j.s.ServletContextHandler@b273a59{/stages/stage/kill,null,AVAILABLE,@Spark}
+2025-12-22 03:31:13,175 INFO ui.SparkUI: Bound SparkUI to 0.0.0.0, and started at http://node1.mshome.net:4040
+2025-12-22 03:31:13,183 INFO spark.SparkContext: Added JAR file:/home/ubuntu/flights-analysis-system-main/target/flights-1.0-SNAPSHOT-jar-with-dependencies.jar at spark://node1.mshome.net:39213/jars/flights-1.0-SNAPSHOT-jar-with-dependencies.jar with timestamp 1766374272654
+2025-12-22 03:31:13,285 INFO executor.Executor: Starting executor ID driver on host node1.mshome.net
+2025-12-22 03:31:13,295 INFO executor.Executor: Fetching spark://node1.mshome.net:39213/jars/flights-1.0-SNAPSHOT-jar-with-dependencies.jar with timestamp 1766374272654
+2025-12-22 03:31:13,326 INFO client.TransportClientFactory: Successfully created connection to node1.mshome.net/192.168.119.141:39213 after 19 ms (0 ms spent in bootstraps)
+2025-12-22 03:31:13,330 INFO util.Utils: Fetching spark://node1.mshome.net:39213/jars/flights-1.0-SNAPSHOT-jar-with-dependencies.jar to /tmp/spark-861815c9-cdca-4f75-9c4f-25f471ab315a/userFiles-ed011178-e946-4cce-9603-09c83f040e22/fetchFileTemp338653103207768029.tmp
+2025-12-22 03:31:13,718 INFO executor.Executor: Adding file:/tmp/spark-861815c9-cdca-4f75-9c4f-25f471ab315a/userFiles-ed011178-e946-4cce-9603-09c83f040e22/flights-1.0-SNAPSHOT-jar-with-dependencies.jar to class loader
+2025-12-22 03:31:13,724 INFO util.Utils: Successfully started service 'org.apache.spark.network.netty.NettyBlockTransferService' on port 37779.
+2025-12-22 03:31:13,724 INFO netty.NettyBlockTransferService: Server created on node1.mshome.net:37779
+2025-12-22 03:31:13,726 INFO storage.BlockManager: Using org.apache.spark.storage.RandomBlockReplicationPolicy for block replication policy
+2025-12-22 03:31:13,730 INFO storage.BlockManagerMaster: Registering BlockManager BlockManagerId(driver, node1.mshome.net, 37779, None)
+2025-12-22 03:31:13,732 INFO storage.BlockManagerMasterEndpoint: Registering block manager node1.mshome.net:37779 with 366.3 MiB RAM, BlockManagerId(driver, node1.mshome.net, 37779, None)
+2025-12-22 03:31:13,734 INFO storage.BlockManagerMaster: Registered BlockManager BlockManagerId(driver, node1.mshome.net, 37779, None)
+2025-12-22 03:31:13,735 INFO storage.BlockManager: Initialized BlockManager: BlockManagerId(driver, node1.mshome.net, 37779, None)
+2025-12-22 03:31:13,826 INFO handler.ContextHandler: Started o.s.j.s.ServletContextHandler@2d746ce4{/metrics/json,null,AVAILABLE,@Spark}
+正在监听目录: file:///home/ubuntu/flights-analysis-system-main/data/streaming_input ...
+2025-12-22 03:31:15,602 WARN streaming.ResolveWriteToStream: spark.sql.adaptive.enabled is not supported in streaming DataFrames/Datasets and will be disabled.
+-------------------------------------------
+Batch: 0
+-------------------------------------------
++-------------+-----------+------------------+
+|UniqueCarrier|FlightCount|AvgDelay          |
++-------------+-----------+------------------+
+|WN           |94599      |7.508388037928519 |
+|AA           |52602      |15.491654309722064|
+|OO           |46610      |15.327676464278053|
+|MQ           |43384      |13.27765996680804 |
+|US           |41488      |8.776513690705746 |
+|UA           |40657      |10.52431315640603 |
+|NW           |35218      |6.631466863535692 |
+|XE           |34347      |9.126095437738377 |
+|YV           |25169      |13.73741507409909 |
+|EV           |21589      |16.894298022140905|
+|OH           |20706      |11.429440741813966|
+|9E           |20534      |7.739066913411902 |
+|FL           |20426      |6.291784979927543 |
+|DL           |17721      |4.358388352801761 |
+|AS           |12431      |10.694795269889791|
+|F9           |7763       |7.77714800979003  |
+|HA           |4611       |1.7612231620039036|
+|AQ           |3841       |0.53111168966415  |
+|B6           |3079       |20.855472556024683|
++-------------+-----------+------------------+
+
+2025-12-22 03:31:22,636 WARN streaming.ProcessingTimeExecutor: Current batch is falling behind. The trigger interval is 5000 milliseconds, but spent 6847 milliseconds
