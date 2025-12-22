@@ -1,1 +1,0 @@
-{"class":"org.apache.spark.ml.feature.StringIndexerModel","timestamp":1766372897492,"sparkVersion":"3.2.4","uid":"strIdx_3b866658f8dc","paramMap":{"inputCol":"Dest","outputCol":"DestIndex","handleInvalid":"keep"},"defaultParamMap":{"outputCol":"strIdx_3b866658f8dc__output","handleInvalid":"error","stringOrderType":"frequencyDesc"}}
