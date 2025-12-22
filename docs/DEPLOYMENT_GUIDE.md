@@ -192,6 +192,51 @@ hdfs dfs -ls /
 # 浏览器访问 http://node1:9870
 ```
 
+### 2.3.1 YARN（必装：Spark on YARN 需要）
+
+> 你如果 `spark-submit --master yarn` 报错/一直重试，大概率就是 **YARN 没启动** 或 **ResourceManager 地址没配对**。  
+> 单机伪分布式最小配置如下（都在 `$HADOOP_HOME/etc/hadoop` 目录）。
+
+```bash
+cd $HADOOP_HOME/etc/hadoop
+
+# 1) mapred-site.xml（让 MapReduce 跑在 YARN 上，Spark on YARN 常用到）
+cp mapred-site.xml.template mapred-site.xml
+cat > mapred-site.xml << 'EOF'
+<configuration>
+  <property>
+    <name>mapreduce.framework.name</name>
+    <value>yarn</value>
+  </property>
+</configuration>
+EOF
+
+# 2) yarn-site.xml（指定 ResourceManager 在 node1，并开启 shuffle）
+cat > yarn-site.xml << 'EOF'
+<configuration>
+  <property>
+    <name>yarn.resourcemanager.hostname</name>
+    <value>node1</value>
+  </property>
+  <property>
+    <name>yarn.nodemanager.aux-services</name>
+    <value>mapreduce_shuffle</value>
+  </property>
+</configuration>
+EOF
+
+# 3) 启动 YARN
+start-yarn.sh
+
+# 4) 验证
+jps  # 应该看到 ResourceManager, NodeManager
+yarn node -list
+# 浏览器访问 http://node1:8088  （YARN ResourceManager UI）
+```
+
+> 如果你看到 RM 连接到 `0.0.0.0:8032`，说明 `yarn.resourcemanager.hostname` 没生效或 `node1` 解析有问题：  
+> 确保 `/etc/hosts` 里有 `127.0.0.1 node1`（单机部署推荐），并 `source ~/.bashrc` / 重新打开终端后再试。
+
 ### 2.4 HBase 安装
 
 ```bash
@@ -676,7 +721,7 @@ SELECT * FROM flights_text LIMIT 10;
 
 ---
 
-## 4. 实时链路部署（以下未经验证，先不要管）
+## 4. 实时链路部署
 
 ### 4.1 准备实时数据流
 
@@ -745,7 +790,7 @@ kafka-console-consumer.sh \
   --max-messages 10
 ```
 
-### 4.4 创建实时表
+### 4.4 创建实时表（MySQL）
 
 ```bash
 mysql -u root -p
@@ -772,22 +817,24 @@ CREATE TABLE IF NOT EXISTS stream_delay_alert (
 );
 ```
 
-### 4.5 运行 Spark Streaming
+### 4.5 运行 Spark Streaming（实时结果写入 MySQL）
 
 ```bash
 # 注意：代码使用的是旧的Spark Streaming API (spark-streaming-kafka-0-10)
-# 需要添加spark-streaming-kafka-0-10依赖，而不是spark-sql-kafka
-# 如果使用Structured Streaming，则使用spark-sql-kafka-0-10
+# 如果使用Structured Streaming，则使用 spark-sql-kafka-0-10
 
+# 说明：这里用的 jar 和离线作业是同一个（同一个工程打包），通过 --class 选择运行流式入口类
+# 如果你刚把流式代码放进 src/main/scala，记得先重新打包一次（生成/更新 target 下的 jar）
+# mvn clean package -DskipTests
+
+JAR_FILE=/home/ubuntu/flights_analysis_system/target/flights-1.0-SNAPSHOT-jar-with-dependencies.jar
 spark-submit \
   --class org.example.flights.streaming.SparkStreamingFlights \
   --master yarn \
   --deploy-mode cluster \
   --driver-memory 2g \
   --executor-memory 4g \
-  --packages org.apache.spark:spark-streaming-kafka-0-10_2.12:3.2.4 \
-  --jars $HBASE_HOME/lib/hbase-client-2.4.13.jar \
-  /path/to/flights-1.0-SNAPSHOT-jar-with-dependencies.jar
+  $JAR_FILE
 ```
 
 验证：
@@ -801,116 +848,44 @@ SELECT * FROM stream_delay_alert ORDER BY alert_time DESC LIMIT 10;
 
 ---
 
-## 5. Web可视化层部署（未验证）
+## 5. Web可视化层部署（Python + Flask + ECharts）
 
-### 5.1 SpringBoot 后端
+### 5.1 后端（Flask）
 
-创建 SpringBoot 项目，添加依赖：
-
-```xml
-<dependencies>
-  <dependency>
-    <groupId>org.springframework.boot</groupId>
-    <artifactId>spring-boot-starter-web</artifactId>
-  </dependency>
-  <dependency>
-    <groupId>org.springframework.boot</groupId>
-    <artifactId>spring-boot-starter-websocket</artifactId>
-  </dependency>
-  <dependency>
-    <groupId>org.mybatis.spring.boot</groupId>
-    <artifactId>mybatis-spring-boot-starter</artifactId>
-    <version>2.2.2</version>
-  </dependency>
-  <dependency>
-    <groupId>mysql</groupId>
-    <artifactId>mysql-connector-java</artifactId>
-  </dependency>
-</dependencies>
+`requirements.txt`：
+```
+flask==3.0.0
+flask-cors==4.0.0
+pymysql==1.1.0          # 读取 MySQL 离线/实时结果
 ```
 
-配置 `application.yml`：
+`visualization/app.py` 已提供示例，核心逻辑：
+- `/api/trend`：查询 MySQL 的离线结果表 `hourly_flight_trend`
+- `/api/heatmap`：查询 MySQL 的离线结果表 `airport_traffic_heatmap`
+- `/api/top_routes`：查询实时表 `stream_top_routes`（Top10）
+- `/api/delay_alerts`：查询实时表 `stream_delay_alert`（最新 20 条）
 
-```yaml
-spring:
-  datasource:
-    url: jdbc:mysql://node1:3306/flights?useSSL=false&characterEncoding=utf8
-    username: root
-    password: hadoop
-    driver-class-name: com.mysql.cj.jdbc.Driver
-
-server:
-  port: 8080
-```
-
-创建 Controller 示例：
-
-```java
-@RestController
-@RequestMapping("/api")
-public class FlightsController {
-  
-    @Autowired
-    private FlightsService service;
-  
-    @GetMapping("/stats/airports")
-    public Map<String, Object> getAirportStats() {
-        return service.getAirportStats();
-    }
-  
-    @GetMapping("/stats/routes")
-    public List<Map<String, Object>> getTopRoutes() {
-        return service.getTopRoutes();
-    }
-  
-    @GetMapping("/stream/alerts")
-    public List<Map<String, Object>> getDelayAlerts() {
-        return service.getDelayAlerts();
-    }
-}
-```
-
-### 5.2 前端 ECharts
-
-创建 `index.html`：
-
-```html
-<!DOCTYPE html>
-<html>
-<head>
-    <title>航班数据分析大屏</title>
-    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
-</head>
-<body>
-    <div id="airportChart" style="width: 800px; height: 400px;"></div>
-    <script>
-        const chart = echarts.init(document.getElementById('airportChart'));
-      
-        fetch('/api/stats/airports')
-            .then(res => res.json())
-            .then(data => {
-                chart.setOption({
-                    title: { text: '最繁忙机场 Top 10' },
-                    xAxis: { type: 'category', data: data.names },
-                    yAxis: { type: 'value' },
-                    series: [{ type: 'bar', data: data.values }]
-                });
-            });
-    </script>
-</body>
-</html>
-```
-
-### 5.3 启动 Web 服务
-
+启动：
 ```bash
-mvn spring-boot:run
-# 或打包后运行
-mvn clean package
-java -jar target/flights-web-1.0.jar
+cd visualization
+pip install -r requirements.txt
+python app.py   # 默认 0.0.0.0:5000
 ```
 
-访问：`http://localhost:8080`
+### 5.2 前端（ECharts）
+
+`visualization/index.html` 已提供示例：
+- 调用 `/api/trend` 绘制 24 小时航班量趋势折线图
+- 调用 `/api/heatmap` 绘制核心机场时空热力图
+- 调用 `/api/top_routes` 绘制实时热门航线 Top10
+- 调用 `/api/delay_alerts` 展示实时延误预警表
+
+打开方式：
+```bash
+# 浏览器直接打开本地文件
+file:///home/ubuntu/flights_analysis_system/visualization/index.html
+# 或用任意静态文件服务
+```
 
 ---
 

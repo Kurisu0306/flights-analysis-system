@@ -1,70 +1,148 @@
 package org.example.flights.streaming
 
+import org.apache.kafka.clients.consumer.ConsumerConfig
 import org.apache.spark.SparkConf
-import org.apache.spark.streaming.{Seconds, StreamingContext}
 import org.apache.spark.sql.SparkSession
 import org.apache.spark.sql.functions._
+import org.apache.spark.streaming.kafka010.{ConsumerStrategies, KafkaUtils, LocationStrategies}
+import org.apache.spark.streaming.{Seconds, StreamingContext}
+import org.apache.spark.rdd.RDD
 
 /**
- *  Spark Streaming 模拟示例 (文件流)
- *  由于环境限制，我们使用文件流 (File Stream) 模拟实时数据。
- *  1. 监控目录 `data/stream_input`
- *  2. 实时统计：当前批次的航班数、延误航班数
- *  3. 结果打印到控制台
+ * Spark Streaming (DStream) 示例（支持两种输入源）
+ * - kafka: 订阅 topic（默认 flights_stream），将统计结果写入 MySQL（用于 Web 展示）
+ * - file : 监控目录（默认 data/stream_input），用于无 Kafka 环境下的模拟
+ *
+ * 用法：
+ * - kafka 模式（默认）：SparkStreamingFlights [kafka|file]
+ * - file 模式：SparkStreamingFlights file
+ *
+ * 可选环境变量：
+ * - FLIGHTS_STREAM_SOURCE: kafka|file
+ * - FLIGHTS_KAFKA_BOOTSTRAP: node1:9092,node2:9092,node3:9092
+ * - FLIGHTS_KAFKA_TOPIC: flights_stream
+ * - FLIGHTS_MYSQL_URL / FLIGHTS_MYSQL_USER / FLIGHTS_MYSQL_PASSWORD
+ * - FLIGHTS_STREAM_INPUT_DIR: data/stream_input
  */
 object SparkStreamingFlights {
 
   def main(args: Array[String]): Unit = {
-    // 1. 初始化 StreamingContext
-    val conf = new SparkConf().setAppName("SparkStreamingFlights").setMaster("local[*]")
-    val ssc = new StreamingContext(conf, Seconds(5)) // 每5秒处理一个批次
+    val source = sys.env.get("FLIGHTS_STREAM_SOURCE")
+      .orElse(args.headOption)
+      .getOrElse("kafka")
+      .toLowerCase
+
+    val conf = new SparkConf().setAppName("SparkStreamingFlights")
+    // 本地测试时更友好：如果用户没指定 master，则默认 local[*]
+    if (!conf.contains("spark.master")) {
+      conf.setMaster("local[*]")
+    }
+
+    val batchSeconds = if (source == "file") 5 else 10
+    val ssc = new StreamingContext(conf, Seconds(batchSeconds))
     val spark = SparkSession.builder().config(conf).getOrCreate()
     import spark.implicits._
 
-    // 2. 监控目录
-    val inputDir = "data/stream_input"
-    println(s"正在监控目录: $inputDir ...")
-    
-    // 3. 读取文本流
-    val lines = ssc.textFileStream(inputDir)
+    def parseRawCsv(rawRdd: RDD[String]) = {
+      val df = spark.createDataset(rawRdd).toDF("raw")
+      df.selectExpr(
+        "split(raw, ',')[0] as Year",
+        "split(raw, ',')[1] as Month",
+        "split(raw, ',')[2] as DayofMonth",
+        "split(raw, ',')[4] as DepTime",
+        "split(raw, ',')[8] as UniqueCarrier",
+        "split(raw, ',')[9] as FlightNum",
+        "split(raw, ',')[16] as Origin",
+        "split(raw, ',')[17] as Dest",
+        "split(raw, ',')[18] as Distance",
+        "split(raw, ',')[15] as DepDelay"
+      )
+    }
 
-    // 4. 处理数据
-    lines.foreachRDD { (rdd, time) =>
-      if (!rdd.isEmpty()) {
-        println(s"========= 批次时间: $time =========")
-        
-        // 解析 CSV 行
-        val df = rdd.map(line => {
-          val parts = line.split(",")
-          // 简单提取几个字段: Year, Month, Day, DepTime, Carrier, FlightNum, Origin, Dest, DepDelay
-          // 假设 CSV 格式与 flights_2007.csv 一致
-          // Year(0), Month(1), DayofMonth(2), DayOfWeek(3), DepTime(4), CRSDepTime(5), ArrTime(6), CRSArrTime(7), UniqueCarrier(8), FlightNum(9), TailNum(10), ActualElapsedTime(11), CRSElapsedTime(12), AirTime(13), ArrDelay(14), DepDelay(15), Origin(16), Dest(17)
-          try {
-             (parts(8), parts(16), parts(17), parts(15)) // Carrier, Origin, Dest, DepDelay
-          } catch {
-            case _: Exception => ("Unknown", "Unknown", "Unknown", "0")
-          }
-        }).toDF("Carrier", "Origin", "Dest", "DepDelayStr")
+    def handleBatch(rawRdd: RDD[String], writeToMySql: Boolean): Unit = {
+      if (!rawRdd.isEmpty()) {
+        val parsed = parseRawCsv(rawRdd).cache()
 
-        // 统计本批次概况
-        val count = df.count()
-        println(s"本批次接收航班数: $count")
+        val total = parsed.count()
+        val delayedCount = parsed.filter($"DepDelay".isNotNull && $"DepDelay" =!= "NA" && $"DepDelay".cast("double") > 15).count()
+        println(s"本批次接收航班数: $total, 延误航班数(>15min): $delayedCount")
 
-        // 统计延误航班 (>15min)
-        val delayed = df.filter($"DepDelayStr" =!= "NA" && $"DepDelayStr".cast("double") > 15)
-        val delayedCount = delayed.count()
-        println(s"本批次延误航班数: $delayedCount")
+        if (writeToMySql) {
+          val mysqlUrl = sys.env.getOrElse(
+            "FLIGHTS_MYSQL_URL",
+            "jdbc:mysql://node1:3306/flights?useSSL=false&allowPublicKeyRetrieval=true&characterEncoding=utf8"
+          )
+          val mysqlUser = sys.env.getOrElse("FLIGHTS_MYSQL_USER", "hadoop")
+          val mysqlPassword = sys.env.getOrElse("FLIGHTS_MYSQL_PASSWORD", "pkusse2025")
 
-        if (count > 0) {
-          println(f"实时延误率: ${(delayedCount.toDouble / count * 100)}%.2f%%")
-          
+          // Top 航线
+          val routeDF = parsed
+            .withColumn("route", concat_ws("-", $"Origin", $"Dest"))
+            .groupBy("route")
+            .count()
+
+          routeDF.write
+            .format("jdbc")
+            .mode("append")
+            .option("url", mysqlUrl)
+            .option("user", mysqlUser)
+            .option("password", mysqlPassword)
+            .option("dbtable", "stream_top_routes")
+            .save()
+
+          // 延误预警（DepDelay > 30）
+          val alertDF = parsed
+            .filter($"DepDelay".isNotNull && $"DepDelay" =!= "NA" && $"DepDelay".cast("double") > 30)
+            .select("Year", "Month", "DayofMonth", "FlightNum", "Origin", "Dest", "DepDelay")
+
+          alertDF.write
+            .format("jdbc")
+            .mode("append")
+            .option("url", mysqlUrl)
+            .option("user", mysqlUser)
+            .option("password", mysqlPassword)
+            .option("dbtable", "stream_delay_alert")
+            .save()
+        } else {
           println(">>> 热门出发机场 (Top 5):")
-          df.groupBy("Origin").count().orderBy(desc("count")).show(5)
+          parsed.groupBy("Origin").count().orderBy(desc("count")).show(5, truncate = false)
         }
       }
     }
 
-    // 5. 启动流计算
+    if (source == "file") {
+      val inputDir = sys.env.getOrElse("FLIGHTS_STREAM_INPUT_DIR", "data/stream_input")
+      println(s"File-stream 模式：正在监控目录: $inputDir ...")
+      val lines = ssc.textFileStream(inputDir)
+      lines.foreachRDD { (rdd, time) =>
+        println(s"========= 批次时间: $time =========")
+        handleBatch(rdd, writeToMySql = false)
+      }
+    } else {
+      val bootstrap = sys.env.getOrElse("FLIGHTS_KAFKA_BOOTSTRAP", "node1:9092,node2:9092,node3:9092")
+      val topic = sys.env.getOrElse("FLIGHTS_KAFKA_TOPIC", "flights_stream")
+      val kafkaParams = Map[String, Object](
+        ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG -> bootstrap,
+        ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG -> "org.apache.kafka.common.serialization.StringDeserializer",
+        ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG -> "org.apache.kafka.common.serialization.StringDeserializer",
+        ConsumerConfig.GROUP_ID_CONFIG -> "flights-streaming",
+        ConsumerConfig.AUTO_OFFSET_RESET_CONFIG -> "latest",
+        ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG -> (false: java.lang.Boolean)
+      )
+
+      val topics = Array(topic)
+      val stream = KafkaUtils.createDirectStream[String, String](
+        ssc,
+        LocationStrategies.PreferConsistent,
+        ConsumerStrategies.Subscribe[String, String](topics, kafkaParams)
+      )
+
+      println(s"Kafka 模式：bootstrap=$bootstrap, topic=$topic")
+      stream.foreachRDD { rdd =>
+        handleBatch(rdd.map(_.value()), writeToMySql = true)
+      }
+    }
+
     ssc.start()
     ssc.awaitTermination()
   }

@@ -78,7 +78,7 @@ object SparkTrafficAnalysis {
     val prop = new Properties()
     prop.put("user", "hadoop")
     prop.put("password", "pkusse2025")
-    val jdbcUrl = "jdbc:mysql://node1:3306/flights?useSSL=false&rewriteBatchedStatements=true"
+    val jdbcUrl = "jdbc:mysql://node1:3306/flights?useSSL=false&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true"
 
     // 写入热力表
     fullHeatmap.write

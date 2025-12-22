@@ -66,7 +66,7 @@ object SparkHBaseToMySQL {
     }.toDS().cache()
 
     val mysqlOptions = Map(
-      "url" -> "jdbc:mysql://127.0.0.1:3306/flights?useSSL=false&characterEncoding=utf8",
+      "url" -> "jdbc:mysql://node1:3306/flights?useSSL=false&allowPublicKeyRetrieval=true&characterEncoding=utf8",
       "user" -> "hadoop",
       "password" -> "pkusse2025", // 替换为你的 MySQL 密码
       "driver" -> "com.mysql.cj.jdbc.Driver"

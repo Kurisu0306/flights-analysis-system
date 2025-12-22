@@ -1,4 +1,4 @@
-from flask import Flask, jsonify
+from flask import Flask, jsonify, send_from_directory
 from flask_cors import CORS
 import pymysql
 
@@ -6,8 +6,9 @@ app = Flask(__name__)
 CORS(app) # 允许跨域访问
 
 def get_db_connection():
+    # 保持原有查询逻辑，仅把连接信息集中到一个地方，便于后续修改
     return pymysql.connect(
-        host='localhost',
+        host='node1',          # 如需本机可改为 localhost
         user='hadoop',
         password='pkusse2025',
         database='flights',
@@ -43,6 +44,39 @@ def get_heatmap():
         result = cursor.fetchall()
     conn.close()
     return jsonify(result)
+
+@app.route('/api/top_routes')
+def get_top_routes():
+    conn = get_db_connection()
+    with conn.cursor() as cursor:
+        cursor.execute("""
+            SELECT route, count, update_time
+            FROM stream_top_routes
+            ORDER BY count DESC
+            LIMIT 10
+        """)
+        result = cursor.fetchall()
+    conn.close()
+    return jsonify(result)
+
+@app.route('/api/delay_alerts')
+def get_delay_alerts():
+    conn = get_db_connection()
+    with conn.cursor() as cursor:
+        cursor.execute("""
+            SELECT flightNum, origin, dest, depDelay, alert_time
+            FROM stream_delay_alert
+            ORDER BY alert_time DESC
+            LIMIT 20
+        """)
+        result = cursor.fetchall()
+    conn.close()
+    return jsonify(result)
+
+@app.route('/')
+def index():
+    # 直接返回同目录下的 index.html
+    return send_from_directory('.', 'index.html')
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000)
