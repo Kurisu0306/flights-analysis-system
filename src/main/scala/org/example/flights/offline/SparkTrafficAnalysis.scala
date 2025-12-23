@@ -24,7 +24,7 @@ object SparkTrafficAnalysis {
     val rawDF = spark.read
       .option("header", "true")
       .option("inferSchema", "true")
-      .csv("/flights/raw") // 数据源
+      .csv("/flights/raw/flights_2007.csv") // 数据源
 
     // 2. 数据清洗与特征工程
     // 技术点：将 HHMM 格式的时间 (如 1430) 转换为 HH (14) 的时间桶

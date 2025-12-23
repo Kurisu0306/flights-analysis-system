@@ -39,6 +39,8 @@
 
 在 MySQL 中创建用于存放“流量趋势”和“机场热力”结果的结构表。
 
+> 说明：项目主界面（`visualization/index.html`）已包含“时空分析”Tab，会通过 Flask 后端从 MySQL 读取这两张表并定时刷新。
+
 执行以下命令：
 
 ```bash
@@ -47,16 +49,15 @@ USE flights;
 -- 创建全网流量趋势表
 CREATE TABLE IF NOT EXISTS hourly_flight_trend (
     hour_of_day INT PRIMARY KEY,
-    total_flights INT,
-    update_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    total_flights BIGINT
 );
 -- 创建机场时空热力表
 CREATE TABLE IF NOT EXISTS airport_traffic_heatmap (
     airport_code VARCHAR(10),
     hour_of_day INT,
-    dep_count INT DEFAULT 0,
-    arr_count INT DEFAULT 0,
-    total_traffic INT DEFAULT 0,
+    dep_count BIGINT DEFAULT 0,
+    arr_count BIGINT DEFAULT 0,
+    total_traffic BIGINT DEFAULT 0,
     PRIMARY KEY (airport_code, hour_of_day)
 );"
 ```

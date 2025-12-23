@@ -18,3 +18,7 @@ echo "=== 检查服务状态 ==="
 jps
 
 echo "=== 所有服务启动完成 ==="
+
+echo "=== 启动 app.py ==="
+cd /home/ubuntu/flights_analysis_system/visualization
+python app.py

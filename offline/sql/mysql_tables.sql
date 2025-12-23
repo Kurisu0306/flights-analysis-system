@@ -41,3 +41,21 @@ CREATE TABLE IF NOT EXISTS daily_flight_count (
   count INT
 );
 
+-- ================================
+-- Spatio-Temporal Analysis results
+-- (written by SparkTrafficAnalysis.scala)
+-- ================================
+CREATE TABLE IF NOT EXISTS airport_traffic_heatmap (
+  airport_code VARCHAR(10),
+  hour_of_day INT,
+  dep_count BIGINT,
+  arr_count BIGINT,
+  total_traffic BIGINT,
+  PRIMARY KEY (airport_code, hour_of_day)
+);
+
+CREATE TABLE IF NOT EXISTS hourly_flight_trend (
+  hour_of_day INT PRIMARY KEY,
+  total_flights BIGINT
+);
+

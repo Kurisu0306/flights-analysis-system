@@ -22,12 +22,12 @@
 │  MySQL → SpringBoot + ECharts                                   │
 └─────────────────────────────────────────────────────────────────┘
 
-┌─────────────────────────────────────────────────────────────────┐
-│                         实时链路 (Streaming)                      │
-├─────────────────────────────────────────────────────────────────┤
-│  实时日志 → Flume → Kafka → Spark Streaming → MySQL →          │
-│  SpringBoot Ajax/WebSocket → ECharts                            │
-└─────────────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────────────┐
+│                           实时链路 (Streaming)                            │
+├──────────────────────────────────────────────────────────────────────────┤
+│  实时日志 → Flume → Kafka → Spark Streaming → HBase → Flask(HappyBase) → │
+│  ECharts（在线实时大屏）                                                   │
+└──────────────────────────────────────────────────────────────────────────┘
 ```
 
 ### 1.2 技术栈清单
@@ -870,12 +870,23 @@ get 'stream_delay_rank', 'latest'
 flask==3.0.0
 flask-cors==4.0.0
 happybase==1.2.0        # 通过 Thrift 读取 HBase（实时大屏）
+pymysql==1.1.0          # 读取 MySQL（离线统计/时空分析结果）
 ```
 
 `visualization/app.py` 已提供示例，核心逻辑：
 - `/api/metrics`：读取 HBase `stream_metrics:latest`（在飞/5分钟起降/更新时间）
 - `/api/top_routes`：读取 HBase `stream_top_routes:latest`（热门航线 Top10）
 - `/api/delay_rank`：读取 HBase `stream_delay_rank:latest`（延误排行 Top10）
+- `/api/offline/*`：读取 MySQL 离线结果（统计 + 时空分析）
+  - `/api/offline/top_airports`（表：`top_airports`）
+  - `/api/offline/top_routes`（表：`top_flightsNum`）
+  - `/api/offline/cancellation`（表：`cancellation_stats`）
+  - `/api/offline/daily_trend`（表：`daily_flight_count`）
+  - `/api/offline/traffic_heatmap`（表：`airport_traffic_heatmap`，默认 Top30 机场）
+  - `/api/offline/hourly_trend`（表：`hourly_flight_trend`）
+- `/network`：航线网络可视化（读取 `network_results.json`，作为一个独立页面嵌入主界面 Tab）
+- `/api/compute`：手动触发计算任务（后台执行命令，返回 job_id；可选令牌保护）
+- `/api/compute/<job_id>`：查询任务状态（running/return_code/log_file）
 
 启动：
 ```bash
@@ -886,16 +897,36 @@ pip install -r requirements.txt
 # export HBASE_THRIFT_HOST=node1
 # export HBASE_THRIFT_PORT=9090
 
+# 若需要展示离线/时空分析结果（MySQL），配置：
+# export MYSQL_HOST=node1
+# export MYSQL_PORT=3306
+# export MYSQL_USER=hadoop
+# export MYSQL_PASSWORD=pkusse2025
+# export MYSQL_DB=flights
+
+# 若需要启用“手动计算”按钮（推荐设置令牌）：
+# export FLIGHTS_COMPUTE_TOKEN='your_token'
+# export FLIGHTS_JOB_WORKDIR=/home/ubuntu/flights_analysis_system
+# export FLIGHTS_JOB_LOG_DIR=/home/ubuntu/flights_analysis_system/logs
+# 你可以按需配置 1 个或多个计算命令（示例仅演示格式，命令需按你集群实际情况填写）：
+# export FLIGHTS_JOB_ALL_CMD='bash scripts/run_all_offline.sh'
+# export FLIGHTS_JOB_OFFLINE_CMD='bash scripts/run_offline_stats.sh'
+# export FLIGHTS_JOB_TRAFFIC_CMD='bash scripts/run_spatio_temporal.sh'
+# export FLIGHTS_JOB_NETWORK_CMD='bash scripts/run_network_analysis.sh'
+
 python app.py   # 默认 0.0.0.0:5000
 ```
 
 ### 5.2 前端（ECharts）
 
-`visualization/index.html` 已提供示例：
-- 显示当前空域在飞架次（估算）
-- 显示实时起降流量（过去 5 分钟）
-- 显示延误排行预警（Top10）
-- 显示热门航线（Top10）
+`visualization/index.html` 已升级为多 Tab 界面（首页默认“在线实时”）：
+- **在线实时（首页）**：实时 KPI + 热门航线 + 延误预警（默认每 10 秒刷新）
+- **离线统计**：Top 机场/航线、取消原因、每日趋势（默认每 60 秒刷新）
+- **时空分析**：机场×时段热力图、全网小时峰谷趋势（默认每 60 秒刷新）
+- **航线网络**：GraphX 网络分析结果（`/network` 页面嵌入）
+- 顶部提供两个按钮：
+  - **立即刷新**：刷新当前 Tab
+  - **手动计算**：调用 `/api/compute` 启动后台计算任务；若启用了 `FLIGHTS_COMPUTE_TOKEN`，首次点击会提示输入令牌并保存在浏览器本地存储
 
 打开方式：
 ```bash

@@ -3,7 +3,7 @@
 ## 1. 模块概述 (Overview)
 本模块利用 **Spark GraphX** 图计算框架，对大规模航班数据进行深度网络分析。通过将机场建模为顶点、航线建模为边，构建全美航空网络图，并应用图算法识别核心枢纽机场、关键航线以及网络的整体结构特征。
 
-最终结果通过一个独立的 Python Web 应用进行可视化展示，提供直观的交互式网络图。
+最终结果通过 Python + ECharts 进行可视化展示。当前项目已将网络可视化集成到主可视化服务中（`visualization/app.py`），可直接在主界面 Tab 中查看。
 
 ## 2. 技术架构 (Architecture)
 
@@ -32,7 +32,7 @@ graph LR
 | 文件路径 | 类型 | 说明 |
 |---------|------|------|
 | `src/main/scala/org/example/flights/offline/FlightNetworkAnalysis.scala` | Scala | **核心计算代码**。负责构建图、运行 PageRank 算法、计算度中心性，并将结果导出为 JSON。 |
-| `visualization/network_viz.py` | Python | **独立可视化服务**。一个轻量级的 Flask 应用，专门用于读取分析结果并渲染网页。 |
+| `visualization/network_viz.py` | Python | （可选）独立可视化服务（历史版本）。推荐使用 `visualization/app.py` 的 `/network` 路由，在主界面中查看。 |
 | `visualization/data/network_results.json` | JSON | **结果数据文件**。Spark 运行生成的中间文件，包含节点（机场）和边（航线）的详细信息。 |
 | `data/flights_2007.csv` | CSV | **输入数据源**。包含航班起降、机场代码等原始信息。 |
 
@@ -45,7 +45,7 @@ graph LR
 
 ```bash
 # 1. 进入项目根目录
-cd /home/ubuntu/flights-analysis-system-main
+cd /home/ubuntu/flights_analysis_system
 
 # 2. 清理并编译项目 (跳过测试以加快速度)
 mvn clean package -DskipTests
@@ -77,21 +77,16 @@ spark-submit \
 4.  **数据导出**: 提取 Top 200 繁忙航线和 Top 50 核心机场，保存到 `visualization/data/network_results.json`。
 
 ### 第三步：启动可视化服务
-使用提供的独立 Python 脚本启动 Web 服务。
+推荐启动主可视化服务（包含在线实时 + 离线/时空 + 网络 Tab）。
 
 ```bash
-# 1. 进入可视化目录
 cd visualization
-
-# 2. 安装依赖 (如果尚未安装)
-pip install flask
-
-# 3. 启动可视化服务
-python3 network_viz.py
+pip install -r requirements.txt
+python app.py
 ```
 
 ### 第四步：查看结果
-打开浏览器访问终端显示的地址（通常是 `http://127.0.0.1:5000` 或 `http://<服务器IP>:5000`）。
+打开浏览器访问 `http://<服务器IP>:5000/`，切换到“航线网络”Tab 查看结果（对应 `/network` 页面）。
 
 ## 5. 可视化解读 (Visualization Details)
 
