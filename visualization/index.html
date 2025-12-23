@@ -3,131 +3,455 @@
 
 <head>
     <meta charset="utf-8">
-    <title>航班大数据可视化大屏</title>
+    <title>航班态势感知大屏（实时）</title>
     <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
     <style>
-        body {
-            background: #1a1a1a;
-            color: white;
-            text-align: center;
-            font-family: sans-serif;
+        :root {
+            --bg: #071018;
+            --panel: rgba(255, 255, 255, 0.06);
+            --panel-border: rgba(255, 255, 255, 0.10);
+            --text: rgba(255, 255, 255, 0.92);
+            --muted: rgba(255, 255, 255, 0.65);
+            --accent: #33d1ff;
+            --ok: #22c55e;
+            --warn: #f59e0b;
+            --danger: #ef4444;
         }
 
-        .chart-container {
-            width: 90%;
-            height: 400px;
-            margin: 20px auto;
-            background: #262626;
-            padding: 20px;
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: radial-gradient(1200px 900px at 10% 10%, rgba(51, 209, 255, 0.12), transparent 60%),
+                radial-gradient(1100px 800px at 90% 40%, rgba(34, 197, 94, 0.10), transparent 55%),
+                radial-gradient(900px 700px at 50% 90%, rgba(239, 68, 68, 0.08), transparent 60%),
+                var(--bg);
+            color: var(--text);
+            font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+        }
+
+        .wrap {
+            height: 100vh;
+            padding: 18px 18px 14px;
+            display: grid;
+            grid-template-rows: auto auto 1fr;
+            gap: 14px;
+        }
+
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 14px 16px;
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.04));
+            border: 1px solid var(--panel-border);
+            border-radius: 14px;
+            backdrop-filter: blur(8px);
+        }
+
+        .title {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .title h1 {
+            font-size: 18px;
+            margin: 0;
+            letter-spacing: 0.6px;
+        }
+
+        .title .sub {
+            font-size: 12px;
+            color: var(--muted);
+        }
+
+        .status {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 12px;
+            color: var(--muted);
+        }
+
+        .dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--warn);
+            box-shadow: 0 0 18px rgba(245, 158, 11, 0.45);
+        }
+
+        .kpis {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 14px;
+        }
+
+        .card {
+            padding: 14px 16px;
+            background: var(--panel);
+            border: 1px solid var(--panel-border);
+            border-radius: 14px;
+            backdrop-filter: blur(10px);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .card::before {
+            content: "";
+            position: absolute;
+            inset: -60px -40px auto auto;
+            width: 180px;
+            height: 180px;
+            background: radial-gradient(circle at 30% 30%, rgba(51, 209, 255, 0.18), transparent 60%);
+            transform: rotate(10deg);
+        }
+
+        .k-label {
+            font-size: 12px;
+            color: var(--muted);
+            margin-bottom: 10px;
+            position: relative;
+        }
+
+        .k-value {
+            font-size: 34px;
+            font-weight: 700;
+            letter-spacing: 0.2px;
+            position: relative;
+        }
+
+        .k-hint {
+            margin-top: 6px;
+            font-size: 12px;
+            color: var(--muted);
+            position: relative;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: 1.2fr 0.8fr;
+            grid-template-rows: 1fr 1fr;
+            gap: 14px;
+            min-height: 0;
+        }
+
+        .panel {
+            padding: 12px 12px 10px;
+            background: var(--panel);
+            border: 1px solid var(--panel-border);
+            border-radius: 14px;
+            backdrop-filter: blur(10px);
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+        }
+
+        .panel h3 {
+            margin: 4px 6px 8px;
+            font-size: 13px;
+            font-weight: 600;
+            color: rgba(255, 255, 255, 0.88);
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            gap: 8px;
+        }
+
+        .panel h3 span {
+            font-size: 11px;
+            color: var(--muted);
+            font-weight: 500;
+        }
+
+        .chart {
+            flex: 1;
+            min-height: 0;
+        }
+
+        .table-wrap {
+            margin: 0 6px 6px;
+            overflow: auto;
             border-radius: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+        }
+
+        th,
+        td {
+            padding: 10px 10px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+            text-align: left;
+            white-space: nowrap;
+        }
+
+        th {
+            color: rgba(255, 255, 255, 0.78);
+            font-weight: 600;
+            background: rgba(255, 255, 255, 0.04);
+        }
+
+        tr:hover td {
+            background: rgba(255, 255, 255, 0.03);
+        }
+
+        .tag {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 999px;
+            border: 1px solid rgba(255, 255, 255, 0.10);
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.78);
+        }
+
+        .tag.danger {
+            border-color: rgba(239, 68, 68, 0.40);
+            background: rgba(239, 68, 68, 0.10);
+            color: rgba(255, 255, 255, 0.92);
+        }
+
+        @media (max-width: 1100px) {
+            .kpis {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .grid {
+                grid-template-columns: 1fr;
+                grid-template-rows: 1fr 1fr 1fr;
+            }
         }
     </style>
 </head>
 
 <body>
-    <h1>✈️ 航班流量时序与空间热力分析</h1>
+    <div class="wrap">
+        <div class="header">
+            <div class="title">
+                <h1>航班态势感知大屏（实时）</h1>
+                <div class="sub">数据链路：Kafka → Spark Streaming → HBase → Flask(HappyBase) → ECharts</div>
+            </div>
+            <div class="status">
+                <div class="dot" id="dot"></div>
+                <div>服务：<span id="svc">连接中</span></div>
+                <div>当前时间：<span id="clock">--:--:--</span></div>
+                <div>数据更新时间：<span id="lastUpdate">-</span></div>
+            </div>
+        </div>
 
-    <h3>1. 全网航班 24 小时流量峰谷趋势 (Temporal Analysis)</h3>
-    <div id="trendChart" class="chart-container"></div>
+        <div class="kpis">
+            <div class="card">
+                <div class="k-label">当前空域在飞架次（估算）</div>
+                <div class="k-value" id="kInAir">-</div>
+                <div class="k-hint">口径：过去 1 小时起飞量 - 降落量（下限 0）</div>
+            </div>
+            <div class="card">
+                <div class="k-label">实时起飞流量（过去 5 分钟）</div>
+                <div class="k-value" id="kTakeoff5m">-</div>
+                <div class="k-hint">滚动窗口：5 分钟</div>
+            </div>
+            <div class="card">
+                <div class="k-label">实时降落流量（过去 5 分钟）</div>
+                <div class="k-value" id="kLanding5m">-</div>
+                <div class="k-hint">滚动窗口：5 分钟</div>
+            </div>
+            <div class="card">
+                <div class="k-label">延误预警（Top10）</div>
+                <div class="k-value" id="kDelayMax">-</div>
+                <div class="k-hint">最大起飞延误（分钟），> 30 视为预警</div>
+            </div>
+        </div>
 
-    <h3>2. 核心机场时空流量热力图 (Spatio-Temporal Heatmap)</h3>
-    <div id="heatmapChart" class="chart-container"></div>
-
-    <h3>3. 实时热门航线 Top10 (Streaming Top Routes)</h3>
-    <div id="topRoutesChart" class="chart-container"></div>
-
-    <h3>4. 实时延误预警 (Latest Alerts)</h3>
-    <div id="alertTable" class="chart-container" style="height:auto;"></div>
+        <div class="grid">
+            <div class="panel" style="grid-row: 1 / span 2;">
+                <h3>实时热门航线 Top10 <span>当前批次统计（每 10 秒刷新）</span></h3>
+                <div id="topRoutesChart" class="chart"></div>
+            </div>
+            <div class="panel">
+                <h3>延误排行预警 <span>Top10（每 10 秒刷新）</span></h3>
+                <div id="delayChart" class="chart"></div>
+            </div>
+            <div class="panel">
+                <h3>延误明细 <span>Top10 列表</span></h3>
+                <div class="table-wrap">
+                    <table id="delayTable">
+                        <thead>
+                            <tr>
+                                <th>航班号</th>
+                                <th>起点</th>
+                                <th>终点</th>
+                                <th>延误(分钟)</th>
+                                <th>状态</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
 
     <script>
-        const host = location.origin.replace(/:\d+$/, ':5000');
+        const DEFAULT_API = 'http://localhost:5000';
+        const origin = (location.origin && location.origin !== 'null') ? location.origin : DEFAULT_API;
+        const API = origin.replace(/:\d+$/, ':5000');
+        const dot = document.getElementById('dot');
+        const svc = document.getElementById('svc');
+        const lastUpdate = document.getElementById('lastUpdate');
 
-        // --- 1. 渲染折线图 ---
-        fetch(host + '/api/trend').then(res => res.json()).then(data => {
-            const chart = echarts.init(document.getElementById('trendChart'), 'dark');
-            chart.setOption({
-                tooltip: { trigger: 'axis' },
-                xAxis: { type: 'category', data: data.map(d => d.hour_of_day + '点') },
-                yAxis: { type: 'value', name: '航班数' },
+        const kInAir = document.getElementById('kInAir');
+        const kTakeoff5m = document.getElementById('kTakeoff5m');
+        const kLanding5m = document.getElementById('kLanding5m');
+        const kDelayMax = document.getElementById('kDelayMax');
+
+        const topRoutesChart = echarts.init(document.getElementById('topRoutesChart'), 'dark');
+        const delayChart = echarts.init(document.getElementById('delayChart'), 'dark');
+
+        function fmtTime(ts) {
+            if (!ts) return '-';
+            const d = new Date(ts);
+            return d.toLocaleString();
+        }
+
+        function setStatus(ok, msg) {
+            svc.textContent = msg;
+            if (ok) {
+                dot.style.background = 'var(--ok)';
+                dot.style.boxShadow = '0 0 18px rgba(34,197,94,0.45)';
+            } else {
+                dot.style.background = 'var(--danger)';
+                dot.style.boxShadow = '0 0 18px rgba(239,68,68,0.45)';
+            }
+        }
+
+        async function fetchJson(path) {
+            const res = await fetch(API + path, { cache: 'no-store' });
+            if (!res.ok) throw new Error(res.status + ' ' + res.statusText);
+            return await res.json();
+        }
+
+        function renderTopRoutes(rows) {
+            const routes = rows.map(r => r.route);
+            const counts = rows.map(r => r.count);
+            topRoutesChart.setOption({
+                tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+                grid: { left: 90, right: 22, top: 18, bottom: 20 },
+                xAxis: {
+                    type: 'value',
+                    axisLabel: { color: 'rgba(255,255,255,0.7)' },
+                    splitLine: { lineStyle: { color: 'rgba(255,255,255,0.08)' } }
+                },
+                yAxis: {
+                    type: 'category',
+                    data: routes.reverse(),
+                    axisLabel: { color: 'rgba(255,255,255,0.8)' }
+                },
                 series: [{
-                    data: data.map(d => d.total_flights),
-                    type: 'line', smooth: true, areaStyle: { opacity: 0.3 },
-                    lineStyle: { width: 4, color: '#5470c6' }
-                }]
-            });
-        });
-
-        // --- 2. 渲染热力图 ---
-        fetch(host + '/api/heatmap').then(res => res.json()).then(data => {
-            const chart = echarts.init(document.getElementById('heatmapChart'), 'dark');
-            const airports = [...new Set(data.map(d => d.airport_code))];
-            const hours = Array.from({ length: 24 }, (_, i) => i + '点');
-            const plotData = data.map(d => [d.hour_of_day, airports.indexOf(d.airport_code), d.total_traffic]);
-
-            chart.setOption({
-                tooltip: { position: 'top' },
-                grid: { height: '80%', top: '10%' },
-                xAxis: { type: 'category', data: hours },
-                yAxis: { type: 'category', data: airports },
-                visualMap: { min: 0, max: 500, calculate: true, orient: 'horizontal', left: 'center', bottom: '0%' },
-                series: [{
-                    name: '吞吐量', type: 'heatmap', data: plotData,
-                    label: { show: false },
-                    emphasis: { itemStyle: { shadowBlur: 10, shadowColor: 'rgba(0, 0, 0, 0.5)' } }
-                }]
-            });
-        });
-
-        // --- 3. 实时热门航线 Top10 ---
-        fetch(host + '/api/top_routes').then(res => res.json()).then(data => {
-            const chart = echarts.init(document.getElementById('topRoutesChart'), 'dark');
-            chart.setOption({
-                tooltip: { trigger: 'axis' },
-                xAxis: { type: 'category', data: data.map(d => d.route) },
-                yAxis: { type: 'value', name: '次数' },
-                series: [{
-                    data: data.map(d => d.count),
+                    name: '次数',
                     type: 'bar',
-                    itemStyle: { color: '#91cc75' }
+                    data: counts.reverse(),
+                    barWidth: 12,
+                    itemStyle: {
+                        borderRadius: [6, 6, 6, 6],
+                        color: new echarts.graphic.LinearGradient(1, 0, 0, 0, [
+                            { offset: 0, color: '#33d1ff' },
+                            { offset: 1, color: '#3b82f6' }
+                        ])
+                    }
                 }]
-            });
+            }, { notMerge: true });
+        }
+
+        function renderDelayRank(rows) {
+            const flights = rows.map(r => `${r.flightNum} ${r.origin}-${r.dest}`);
+            const delays = rows.map(r => r.depDelay);
+            const colors = delays.map(v => v > 30 ? '#ef4444' : (v > 15 ? '#f59e0b' : '#22c55e'));
+
+            delayChart.setOption({
+                tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+                grid: { left: 80, right: 20, top: 18, bottom: 40 },
+                xAxis: {
+                    type: 'category',
+                    data: flights,
+                    axisLabel: { color: 'rgba(255,255,255,0.7)', rotate: 20 }
+                },
+                yAxis: {
+                    type: 'value',
+                    axisLabel: { color: 'rgba(255,255,255,0.7)' },
+                    splitLine: { lineStyle: { color: 'rgba(255,255,255,0.08)' } }
+                },
+                series: [{
+                    name: '延误(分钟)',
+                    type: 'bar',
+                    data: delays,
+                    itemStyle: {
+                        borderRadius: [6, 6, 0, 0],
+                        color: (params) => colors[params.dataIndex] || '#33d1ff'
+                    }
+                }]
+            }, { notMerge: true });
+
+            // table
+            const tbody = document.querySelector('#delayTable tbody');
+            tbody.innerHTML = rows.map(r => {
+                const level = r.depDelay > 30 ? 'danger' : '';
+                const tagText = r.depDelay > 30 ? '预警' : '关注';
+                return `
+                    <tr>
+                        <td>${r.flightNum}</td>
+                        <td>${r.origin}</td>
+                        <td>${r.dest}</td>
+                        <td>${r.depDelay.toFixed(1)}</td>
+                        <td><span class="tag ${level}">${tagText}</span></td>
+                    </tr>
+                `;
+            }).join('');
+
+            const maxDelay = rows.length ? Math.max(...rows.map(r => r.depDelay)) : 0;
+            kDelayMax.textContent = rows.length ? maxDelay.toFixed(1) : '-';
+        }
+
+        async function refresh() {
+            try {
+                const [metrics, routes, delays] = await Promise.all([
+                    fetchJson('/api/metrics'),
+                    fetchJson('/api/top_routes'),
+                    fetchJson('/api/delay_rank')
+                ]);
+                setStatus(true, '正常');
+                kInAir.textContent = metrics.in_air ?? '-';
+                kTakeoff5m.textContent = metrics.takeoff_5m ?? '-';
+                kLanding5m.textContent = metrics.landing_5m ?? '-';
+                lastUpdate.textContent = fmtTime(metrics.update_ts);
+                renderTopRoutes(routes || []);
+                renderDelayRank(delays || []);
+            } catch (e) {
+                setStatus(false, '异常');
+                console.error(e);
+            }
+        }
+
+        function tickClock() {
+            const now = new Date();
+            document.getElementById('clock').textContent = now.toLocaleTimeString();
+        }
+
+        window.addEventListener('resize', () => {
+            topRoutesChart.resize();
+            delayChart.resize();
         });
 
-        // --- 4. 实时延误预警表 ---
-        fetch(host + '/api/delay_alerts').then(res => res.json()).then(rows => {
-            const container = document.getElementById('alertTable');
-            const table = document.createElement('table');
-            table.style.width = '100%';
-            table.style.borderCollapse = 'collapse';
-            table.innerHTML = `
-                <thead>
-                    <tr style="text-align:left">
-                        <th>航班号</th>
-                        <th>起点</th>
-                        <th>终点</th>
-                        <th>延误(分钟)</th>
-                        <th>时间</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    ${rows.map(r => `
-                        <tr>
-                            <td>${r.flightNum}</td>
-                            <td>${r.origin}</td>
-                            <td>${r.dest}</td>
-                            <td>${r.depDelay}</td>
-                            <td>${r.alert_time || ''}</td>
-                        </tr>
-                    `).join('')}
-                </tbody>
-            `;
-            table.querySelectorAll('td, th').forEach(cell => {
-                cell.style.borderBottom = '1px solid #333';
-                cell.style.padding = '6px 8px';
-            });
-            container.innerHTML = '';
-            container.appendChild(table);
-        });
+        tickClock();
+        setInterval(tickClock, 1000);
+        refresh();
+        setInterval(refresh, 10000);
     </script>
 </body>
 

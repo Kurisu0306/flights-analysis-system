@@ -790,34 +790,38 @@ kafka-console-consumer.sh \
   --max-messages 10
 ```
 
-### 4.4 创建实时表（MySQL）
+### 4.4 创建实时表（HBase）
+
+实时链路不再写 MySQL，改为写入 HBase（用于态势感知大屏读取）。
+
+#### 4.4.1 创建 HBase 表（一次性）
 
 ```bash
-mysql -u root -p
+hbase shell
 ```
 
 ```sql
-USE flights;
-
-CREATE TABLE IF NOT EXISTS stream_top_routes (
-  route VARCHAR(20),
-  count INT,
-  update_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-);
-
-CREATE TABLE IF NOT EXISTS stream_delay_alert (
-  year VARCHAR(4),
-  month VARCHAR(2),
-  dayofmonth VARCHAR(2),
-  flightNum VARCHAR(10),
-  origin VARCHAR(10),
-  dest VARCHAR(10),
-  depDelay DOUBLE,
-  alert_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
+# 说明：三个表都只用一个列族 d（dashboard）
+create 'stream_metrics', 'd'       # 指标：在飞/起降（窗口）/更新时间
+create 'stream_top_routes', 'd'    # 热门航线 Top10（每批次覆盖 latest 行）
+create 'stream_delay_rank', 'd'    # 延误排行 Top10（每批次覆盖 latest 行）
+list
+exit
 ```
 
-### 4.5 运行 Spark Streaming（实时结果写入 MySQL）
+#### 4.4.2 启动 HBase Thrift（HappyBase 需要）
+
+HappyBase 通过 Thrift 访问 HBase（默认端口 9090）。
+
+```bash
+# 若你是单机伪分布式：在 node1 上执行即可
+hbase-daemon.sh start thrift
+
+# 验证端口（可选）
+ss -lntp | grep 9090 || true
+```
+
+### 4.5 运行 Spark Streaming（实时结果写入 HBase）
 
 ```bash
 # 注意：代码使用的是旧的Spark Streaming API (spark-streaming-kafka-0-10)
@@ -827,28 +831,37 @@ CREATE TABLE IF NOT EXISTS stream_delay_alert (
 # 如果你刚把流式代码放进 src/main/scala，记得先重新打包一次（生成/更新 target 下的 jar）
 # mvn clean package -DskipTests
 
+# Spark Streaming 窗口算子需要 checkpoint（代码默认写 HDFS：hdfs:///flights/checkpoints/streaming）
+hdfs dfs -mkdir -p /flights/checkpoints/streaming || true
+
 JAR_FILE=/home/ubuntu/flights_analysis_system/target/flights-1.0-SNAPSHOT-jar-with-dependencies.jar
 spark-submit \
   --class org.example.flights.streaming.SparkStreamingFlights \
   --master yarn \
   --deploy-mode cluster \
-  --driver-memory 2g \
-  --executor-memory 4g \
+  --driver-memory 512m \
+  --executor-memory 512m \
   $JAR_FILE
 ```
 
 验证：
 
 ```bash
-mysql -u root -p
-use flights;
-SELECT * FROM stream_top_routes ORDER BY count DESC LIMIT 10;
-SELECT * FROM stream_delay_alert ORDER BY alert_time DESC LIMIT 10;
+hbase shell
+
+# 指标（在飞/5分钟起降）
+get 'stream_metrics', 'latest'
+
+# 热门航线 Top10
+get 'stream_top_routes', 'latest'
+
+# 延误排行 Top10
+get 'stream_delay_rank', 'latest'
 ```
 
 ---
 
-## 5. Web可视化层部署（Python + Flask + ECharts）
+## 5. Web可视化层部署（Python + Flask + HappyBase + ECharts）
 
 ### 5.1 后端（Flask）
 
@@ -856,35 +869,41 @@ SELECT * FROM stream_delay_alert ORDER BY alert_time DESC LIMIT 10;
 ```
 flask==3.0.0
 flask-cors==4.0.0
-pymysql==1.1.0          # 读取 MySQL 离线/实时结果
+happybase==1.2.0        # 通过 Thrift 读取 HBase（实时大屏）
 ```
 
 `visualization/app.py` 已提供示例，核心逻辑：
-- `/api/trend`：查询 MySQL 的离线结果表 `hourly_flight_trend`
-- `/api/heatmap`：查询 MySQL 的离线结果表 `airport_traffic_heatmap`
-- `/api/top_routes`：查询实时表 `stream_top_routes`（Top10）
-- `/api/delay_alerts`：查询实时表 `stream_delay_alert`（最新 20 条）
+- `/api/metrics`：读取 HBase `stream_metrics:latest`（在飞/5分钟起降/更新时间）
+- `/api/top_routes`：读取 HBase `stream_top_routes:latest`（热门航线 Top10）
+- `/api/delay_rank`：读取 HBase `stream_delay_rank:latest`（延误排行 Top10）
 
 启动：
 ```bash
 cd visualization
 pip install -r requirements.txt
+
+# 若 Thrift 不在 node1，可通过环境变量指定：
+# export HBASE_THRIFT_HOST=node1
+# export HBASE_THRIFT_PORT=9090
+
 python app.py   # 默认 0.0.0.0:5000
 ```
 
 ### 5.2 前端（ECharts）
 
 `visualization/index.html` 已提供示例：
-- 调用 `/api/trend` 绘制 24 小时航班量趋势折线图
-- 调用 `/api/heatmap` 绘制核心机场时空热力图
-- 调用 `/api/top_routes` 绘制实时热门航线 Top10
-- 调用 `/api/delay_alerts` 展示实时延误预警表
+- 显示当前空域在飞架次（估算）
+- 显示实时起降流量（过去 5 分钟）
+- 显示延误排行预警（Top10）
+- 显示热门航线（Top10）
 
 打开方式：
 ```bash
-# 浏览器直接打开本地文件
+# 推荐：直接访问 Flask（会返回同目录 index.html）
+http://node1:5000/
+
+# 也可以浏览器直接打开本地文件（file://），此时默认请求 http://localhost:5000
 file:///home/ubuntu/flights_analysis_system/visualization/index.html
-# 或用任意静态文件服务
 ```
 
 ---
@@ -959,6 +978,60 @@ mysql -u root -phadoop -e "SHOW DATABASES;"
 ```
 
 ---
+
+## 6. 小内存虚拟机（6GB）防卡死：限制 Hadoop/HBase 内存占用（强烈建议）
+
+你当前这类环境（6GB RAM、无 swap）很容易因为 YARN container / Hadoop daemon JVM 不受控而把内存打满，导致虚拟机卡死。
+
+### 6.1 一键应用限内存配置（推荐）
+
+仓库提供脚本：`flights_analysis_system/scripts/limit_hadoop_memory_6g.sh`，会：
+- 限制 **YARN NodeManager 总可分配内存**（默认 3072MB）
+- 限制 **单个 Container 最大内存**（默认 1024MB）
+- 限制 **HDFS/YARN daemon JVM heap**（NameNode/RM/NM 等）
+- 限制 **HBase heap**（Master/RegionServer/Thrift）
+- 自动备份原配置到 `/tmp/...`，可回滚
+
+执行：
+
+```bash
+cd /home/ubuntu/flights_analysis_system
+bash scripts/limit_hadoop_memory_6g.sh
+```
+
+### 6.2 让配置生效（需要重启）
+
+```bash
+# 重启 YARN
+stop-yarn.sh
+start-yarn.sh
+
+# 如需重启 HDFS（可选）
+stop-dfs.sh
+start-dfs.sh
+
+# 重启 HBase
+stop-hbase.sh
+start-hbase.sh
+```
+
+### 6.3 额外建议：加 swap，避免“爆一下就死机”
+
+（可选但非常有效）
+
+```bash
+# 创建 4GB swapfile
+sudo fallocate -l 4G /swapfile
+sudo chmod 600 /swapfile
+sudo mkswap /swapfile
+sudo swapon /swapfile
+
+# 开机自动挂载
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+
+# 验证
+free -h
+```
 
 **文档版本**: v1.0
 **最后更新**: 2025-11-19
