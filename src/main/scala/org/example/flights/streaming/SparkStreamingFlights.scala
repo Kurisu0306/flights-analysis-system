@@ -248,15 +248,19 @@ object SparkStreamingFlights {
     events.foreachRDD { (rdd, time) =>
       val nowMs = time.milliseconds
       if (!rdd.isEmpty()) {
+        // 重要：为了避免同一班次在起飞和降落时被重复统计，
+        // 我们只在“起飞事件”（即 depTime 有效）时计算航线和延误排行
+        val takeoffEvents = rdd.filter(e => isValidTime(e.depTime)).cache()
+
         // 热门航线 Top10（当前 batch）
-        val topRoutes = rdd
+        val topRoutes = takeoffEvents
           .map(e => (s"${e.origin}-${e.dest}", 1L))
           .reduceByKey(_ + _)
           .takeOrdered(10)(Ordering.by[(String, Long), Long](-_._2))
 
         // 延误排行 Top10（当前 batch，depDelay > 0）
         implicit val ord: Ordering[FlightEvent] = Ordering.by[FlightEvent, Double](_.depDelay)
-        val topDelays = rdd
+        val topDelays = takeoffEvents
           .filter(e => e.depDelay > 0)
           .top(10)(ord)
 
